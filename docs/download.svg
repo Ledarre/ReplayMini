@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="274" height="46" viewBox="0 0 274 46">
+<rect width="274" height="46" rx="11" fill="#08786f"/>
+<path d="M25 12v15m-6-6 6 6 6-6M15 27v6h20v-6" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="49" y="29" font-family="Arial, sans-serif" font-size="16" font-weight="bold" fill="white">Download for macOS</text>
+<text x="230" y="28" font-family="Arial,sans-serif" font-size="12" fill="white">ZIP</text>
+</svg>

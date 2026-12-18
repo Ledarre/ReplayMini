@@ -1,12 +1,23 @@
 # ReplayMini
 
+Save the last 5–20 minutes of gameplay with **⌃⇧S**.
+
+[![Download the latest beta for macOS](docs/download.svg)](https://github.com/Ledarre/ReplayMini/releases/download/v1.0.0-beta/ReplayMini-v1.0.0-beta-macOS-arm64.zip)
+
+**v1.0.0-beta** · Apple silicon · macOS 14+ · [Installation / Установка](https://github.com/Ledarre/ReplayMini/releases/tag/v1.0.0-beta)
+
+<p>
+  <img src="docs/replay.png" width="48%" align="top" alt="ReplayMini buffering a game at 1080p and 60 fps">
+  <img src="docs/settings.png" width="48%" align="top" alt="ReplayMini settings for language, login and clips folder">
+</p>
+
 **[English](#english) · [Русский](#русский)**
 
 ## English
 
 ReplayMini is a minimalist menu bar app for Apple silicon Macs. It keeps the last **5–20 minutes** of your screen and system audio in a rolling buffer. Press **Control + Shift + S** after a great play to save it. You can also use it for demos, tutorials or reproducing a bug.
 
-### Build and run
+### Build from source
 
 Requires macOS 14 or later, Apple silicon and recent Xcode Command Line Tools with Swift. Download and unzip the source or clone this repository. In the project folder run:
 
@@ -40,7 +51,7 @@ For general screen capture, turn off **Games only**. With a folder configured, t
 
 ReplayMini — минималистичное приложение в строке меню для Mac с Apple Silicon. Оно держит в буфере последние **5–20 минут** видео с экрана и системного звука. После удачного момента в игре нажмите **Control + Shift + S**, чтобы сохранить клип. Так же можно записать демонстрацию программы или воспроизведение ошибки.
 
-### Сборка и запуск
+### Сборка из исходников
 
 Нужны macOS 14 или новее, Apple Silicon и актуальные инструменты командной строки Xcode со Swift. Распакуйте архив исходников или клонируйте репозиторий. В папке проекта выполните команды
 
