@@ -2,9 +2,9 @@
 
 Save the last 5–20 minutes of gameplay with **⌃⇧S**.
 
-[![Download the latest beta for macOS](docs/download.svg)](https://github.com/Ledarre/ReplayMini/releases/download/v1.0.0-beta/ReplayMini-v1.0.0-beta-macOS-arm64.zip)
+[![Download the latest release for macOS](docs/download.svg)](https://github.com/Ledarre/ReplayMini/releases/latest/download/ReplayMini-macOS-arm64.zip)
 
-**v1.0.0-beta** · Apple silicon · macOS 14+ · [Installation / Установка](https://github.com/Ledarre/ReplayMini/releases/tag/v1.0.0-beta)
+**v1.0.0** · Apple silicon · macOS 14+ · [Installation / Установка](https://github.com/Ledarre/ReplayMini/releases/tag/v1.0.0)
 
 <p>
   <img src="docs/replay.png" width="48%" align="top" alt="ReplayMini buffering a game at 1080p and 60 fps">
@@ -26,7 +26,7 @@ bash build.sh
 open build/Replay.app
 ```
 
-The app appears as **Replay** in macOS. The build script signs it locally (ad hoc). This is a source release, without a Developer ID signature or Apple notarization. macOS may ask for screen recording permission again after a rebuild.
+The app appears as **Replay** in macOS. The build script signs it locally (ad hoc). The prebuilt app also uses ad hoc signing and is not notarized by Apple. macOS may ask for screen recording permission again after a rebuild.
 
 ### Save your first clip
 
@@ -60,7 +60,7 @@ bash build.sh
 open build/Replay.app
 ```
 
-В macOS приложение называется **Replay**. Скрипт ставит локальную подпись ad hoc. Публикуются исходники без подписи Developer ID и нотариализации Apple. После пересборки macOS может повторно запросить разрешение на запись.
+В macOS приложение называется **Replay**. Скрипт ставит локальную подпись ad hoc. Готовое приложение также подписано локально и не проходило нотариализацию Apple. После пересборки macOS может повторно запросить разрешение на запись.
 
 ### Как сохранить первый клип
 
