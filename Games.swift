@@ -39,9 +39,15 @@ enum GameScan {
         categories[url.path]=value
         return value
     }
-    static func scan(_ rules:[String:String], list:Bool) -> ([String],[String:String]) {
+    static func scan(_ rules:[String:String], list:Bool) -> ([String],[String:String],[String:pid_t]) {
         let front=NSWorkspace.shared.frontmostApplication?.processIdentifier
         var preferred:String?
+        var processes = [String:pid_t]()
+        func register(_ name:String,_ pid:pid_t) {
+            detected.insert(name)
+            if processes[name] == nil || pid == front { processes[name]=pid }
+            if pid == front {preferred=name}
+        }
         var detected=Set<String>(), options=[String:String]()
         for app in NSWorkspace.shared.runningApplications where !app.isTerminated && app.processIdentifier != ProcessInfo.processInfo.processIdentifier {
             let id=app.bundleIdentifier ?? ""
@@ -50,7 +56,8 @@ enum GameScan {
             let name=title(nativeName,path:path)
             let key="id:"+id
             let category=Self.category(app)
-            if rules[key] != nil || automatic(id,path,category) {detected.insert(name); if app.processIdentifier == front {preferred=name}}
+            if automatic(id,path,category) {register(name,app.processIdentifier)}
+            else if rules[key] != nil {register(nativeName,app.processIdentifier)}
             if list && !id.isEmpty && app.activationPolicy == .regular && !["com.valvesoftware.steam","com.notproton.notproton","com.codeweavers.crossover"].contains(id.lowercased()) {options[key]=name}
         }
         if list || rules.keys.contains(where:{$0.hasPrefix("win:") || $0.hasPrefix("exe:")}) {
@@ -63,15 +70,15 @@ enum GameScan {
                 if exe.hasSuffix(".exe") && !["steam.exe","steamwebhelper.exe","explorer.exe","services.exe"].contains(exe) {
                     let k="exe:"+exe
                     if list {options[k]=owner}
-                    if rules[k] != nil {let label=Self.title(owner,path:"");detected.insert(label);if pid == front {preferred=label}}
+                    if rules[k] != nil {register(owner,pid)}
                 }
                 guard let title=w[kCGWindowName as String] as? String, !title.isEmpty, title != "Steam" else {continue}
                 let k="win:"+owner+"\n"+title
                 if list {options[k]=title+" · "+owner}
-                if rules[k] != nil {detected.insert(title);if pid == front {preferred=title}}
+                if rules[k] != nil {register(owner,pid)}
             }
         }
-        return ((preferred.map {[$0]} ?? []) + detected.filter{$0 != preferred}.sorted(),options)
+        return ((preferred.map {[$0]} ?? []) + detected.filter{$0 != preferred}.sorted(),options,processes)
     }
 }
 
@@ -92,5 +99,32 @@ struct GameSession {
             }
         }
         return .none
+    }
+}
+
+enum ClipFolder {
+    static func resolve(_ root: URL, game: String?, defaults: UserDefaults = .standard) throws -> URL {
+        guard let game else { return root }
+        let base = root.resolvingSymlinksInPath().standardizedFileURL
+        let key = "clipDirectory." + base.path + "/" + Data(game.utf8).base64EncodedString()
+        var stale = false
+        if let bookmark = defaults.data(forKey:key),
+           let url = try? URL(resolvingBookmarkData:bookmark, options:[.withoutUI,.withoutMounting], relativeTo:nil, bookmarkDataIsStale:&stale),
+           url.resolvingSymlinksInPath().deletingLastPathComponent().path == base.path,
+           (try? url.resourceValues(forKeys:[.isDirectoryKey]).isDirectory) == true {
+            if stale { defaults.set(try url.bookmarkData(),forKey:key) }
+            return url
+        }
+        let url = base.appendingPathComponent(GameScan.prefix(game),isDirectory:true)
+        let manager = FileManager.default
+        if !manager.fileExists(atPath:url.path) {
+            try manager.createDirectory(at:url,withIntermediateDirectories:false)
+        }
+        guard url.resolvingSymlinksInPath().path == url.path,
+              try url.resourceValues(forKeys:[.isDirectoryKey]).isDirectory == true else {
+            throw CocoaError(.fileWriteInvalidFileName)
+        }
+        defaults.set(try url.bookmarkData(),forKey:key)
+        return url
     }
 }

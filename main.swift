@@ -67,8 +67,13 @@ private let translations: [String:String] = [
     "По заголовку окна · CrossOver": "By window title · CrossOver",
     "Длительность буфера": "Buffer length",
     "мин": "min",
+    "Авто": "Auto",
+    "Динамический диапазон": "Dynamic range",
+    "Разрешите запись экрана для Replay в настройках macOS. Если доступ уже включён, перезапустите Replay.": "Allow screen recording for Replay in macOS Settings. If already enabled, relaunch Replay.",
+    "Версия": "Version",
     "Качество": "Quality",
     "Дисплей": "Display",
+    "Весь дисплей · звук основного выхода": "Entire display · Main output audio",
     "Весь дисплей и системный звук · без микрофона": "Entire display and system audio · No microphone",
     "Временные файлы ≈ %.1f ГБ": "Temporary files ≈ %.1f GB",
     "Выберите папку для клипов": "Choose a clips folder",
@@ -149,6 +154,10 @@ class Model:ObservableObject {
     @Published var rules=[String:String]()
     @Published var options=[String:String]()
     @Published var gameName=""
+    @Published var rangeMode = RangeMode(rawValue:UserDefaults.standard.string(forKey:"rangeMode") ?? "") ?? .auto {
+        didSet {prefs.set(rangeMode.rawValue,forKey:"rangeMode")}
+    }
+    var gamePID:pid_t?
     var autoTitle:String?
     var session=GameSession()
     var watcher:Timer?
@@ -162,24 +171,29 @@ class Model:ObservableObject {
         checkGames()
     }
     func checkGames(){
-        guard gamesOnly,!choosingFolder else{return}
-        let found=GameScan.scan(rules,list:false).0
-        if autoTitle != nil, let game=found.first {autoTitle=game}
+        guard gamesOnly,!choosingFolder,permissionTimer == nil else{return}
+        let (found,_,processes)=GameScan.scan(rules,list:false)
+        if let game=found.first, recorder != nil, !busy,
+           game != autoTitle || gamePID != processes[game] {
+            stop()
+            session.running=false
+        }
         let label=found.joined(separator:", ")
         if gameName != label {gameName=label}
         if !found.isEmpty && recorder != nil && !session.paused {session.running=true}
         switch session.check(!found.isEmpty,ready:folder != nil && recorder == nil && !busy) {
-        case .start: start(game:found.first)
+        case .start: start(game:found.first,pid:found.first.flatMap{processes[$0]})
         case .stop: stop(); if !busy {message=""}
         case .none: break
         }
     }
     func changeMode(_ enabled:Bool){
+        permissionTimer?.invalidate();permissionTimer=nil
         if enabled {options=GameScan.scan(rules,list:true).1}
         gamesOnly=enabled; prefs.set(enabled,forKey:"gamesOnly")
         session=GameSession()
         gameName=""
-        if enabled && recorder != nil {session.running=true}
+        if recorder != nil {stop()}
         watch()
         if !enabled && recorder == nil {start()}
     }
@@ -229,11 +243,50 @@ class Model:ObservableObject {
             folder=url;message="";remember(url);if gamesOnly && watcher==nil {DispatchQueue.main.async {self.watch()}}
         }
     }
-    func stop(){
-        autoTitle=nil;recorder?.stop();recorder=nil;active=false;elapsed=0;refresh()
+    private var permissionTimer:Timer?
+    private let permissionHint="Разрешите запись экрана для Replay в настройках macOS. Если доступ уже включён, перезапустите Replay."
+    private func waitForPermission(game:String?) {
+        permissionTimer?.invalidate()
+        message=permissionHint
+        refresh()
+        reveal()
+        let deadline=Date().addingTimeInterval(90)
+        permissionTimer=Timer.scheduledTimer(withTimeInterval:1,repeats:true) { [weak self] timer in
+            guard let self else {timer.invalidate();return}
+            if CGPreflightScreenCaptureAccess() {
+                timer.invalidate()
+                self.permissionTimer=nil
+                self.message=""
+                self.session.running=false
+                if game != nil {self.checkGames()} else {self.start()}
+            } else if Date() >= deadline {
+                timer.invalidate()
+                self.permissionTimer=nil
+                self.session.running=false
+                self.session.paused=game != nil
+            }
+        }
     }
-    func start(game:String? = nil){
-        guard folder != nil,recorder==nil else{return}
+    func stop(){
+        permissionTimer?.invalidate()
+        permissionTimer=nil
+        autoTitle=nil;gamePID=nil;recorder?.stop();recorder=nil;active=false;elapsed=0;refresh()
+    }
+    func start(game:String? = nil,pid:pid_t? = nil){
+        guard let folder,recorder==nil else{return}
+        if gamesOnly && game == nil {
+            let (found,_,processes)=GameScan.scan(rules,list:false)
+            if let first=found.first {start(game:first,pid:processes[first]);return}
+        }
+        permissionTimer?.invalidate()
+        permissionTimer=nil
+        if !CGPreflightScreenCaptureAccess() && !CGRequestScreenCaptureAccess() {
+            waitForPermission(game:game)
+            return
+        }
+        do {_ = try ClipFolder.resolve(folder,game:game)}
+        catch {session.paused=true;session.running=false;message=error.localizedDescription;reveal();return}
+        gamePID=pid
         autoTitle=game
         prefs.set(Int(display),forKey:"displayID")
         prefs.set(minutes,forKey:"minutes");prefs.set(quality,forKey:"quality")
@@ -249,18 +302,26 @@ class Model:ObservableObject {
         }}
         Task { @MainActor in
             do {
-                try await r.start(id)
+                try await r.start(id,pid:pid,mode:rangeMode)
                 guard recorder===r else {r.stop();return}
                 active=true;message="";refresh();if game == nil {hideWindow()}
             } catch {
-                r.failure("Проверьте разрешение на запись экрана в настройках конфиденциальности macOS. "+error.localizedDescription)
+                guard recorder===r else {return}
+                if (error as NSError).code == -3801 {
+                    manualStop()
+                    message=permissionHint
+                    reveal()
+                } else {r.failure(error.localizedDescription)}
             }
         }
     }
     func save(){
         guard active,!busy,let folder,let recorder else{return}
+        let destination:URL
+        do {destination=try ClipFolder.resolve(folder,game:autoTitle)}
+        catch {message=error.localizedDescription;reveal();return}
         busy=true;message="Сохраняю…";refresh()
-        recorder.save(folder,game:autoTitle){ result in DispatchQueue.main.async {
+        recorder.save(destination,game:autoTitle){ result in DispatchQueue.main.async {
             self.busy=false
             switch result {
             case .success(let url):
@@ -322,7 +383,12 @@ struct Panel:View {
                         HStack {Text(m.tr("Длительность буфера"));Spacer();Text("\(m.minutes) "+m.tr("мин")).bold().monospacedDigit()}
                         Slider(value:Binding(get:{Double(m.minutes)},set:{m.minutes=Int($0)}),in:5...20,step:1)
                         Picker(m.tr("Качество"),selection:$m.quality){ForEach(labels.indices,id:\.self){Text(m.tr(labels[$0])).tag($0)}}
-                        Text(m.tr("Весь дисплей и системный звук · без микрофона")).font(.caption).foregroundStyle(.secondary)
+                        if #available(macOS 26,*) { Picker(m.tr("Динамический диапазон"),selection:$m.rangeMode) {
+                            Text(m.tr("Авто")).tag(RangeMode.auto)
+                            Text("SDR").tag(RangeMode.sdr)
+                            Text("HDR").tag(RangeMode.hdr)
+                        }.pickerStyle(.segmented) }
+                        Text(m.tr(m.gamesOnly && !m.gameName.isEmpty ? "Весь дисплей · звук основного выхода" : "Весь дисплей и системный звук · без микрофона")).font(.caption).foregroundStyle(.secondary)
                         Text(String(format:m.tr("Временные файлы ≈ %.1f ГБ"),Double(presets[m.quality].3)*Double(m.minutes)*0.0075)).font(.caption).foregroundStyle(.secondary)
                     }.disabled(m.recorder != nil)
                     if let url=m.lastClip {
@@ -363,6 +429,10 @@ struct Panel:View {
             Divider()
             if m.settings {
                 HStack {
+                    if let version = Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String {
+                        Text(verbatim: m.tr("Версия") + " " + version)
+                            .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    }
                     Spacer()
                     Button(m.tr("Готово")){m.settings=false}.buttonStyle(.borderedProminent)
                 }

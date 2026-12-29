@@ -4,7 +4,7 @@ Save the last 5–20 minutes of gameplay with **⌃⇧S**.
 
 [![Download the latest release for macOS](docs/download.svg)](https://github.com/Ledarre/ReplayMini/releases/latest/download/ReplayMini-macOS-arm64.zip)
 
-**v1.0.0** · Apple silicon · macOS 14+ · [Installation / Установка](https://github.com/Ledarre/ReplayMini/releases/tag/v1.0.0)
+**v1.1.7** · Apple silicon · macOS 14+ · [Installation / Установка](https://github.com/Ledarre/ReplayMini/releases/tag/v1.1.7)
 
 <p>
   <img src="docs/replay.png" width="48%" align="top" alt="ReplayMini buffering a game at 1080p and 60 fps">
@@ -19,7 +19,7 @@ ReplayMini is a minimalist menu bar app for Apple silicon Macs. It keeps the las
 
 ### Build from source
 
-Requires macOS 14 or later, Apple silicon and recent Xcode Command Line Tools with Swift. Download and unzip the source or clone this repository. In the project folder run:
+Requires macOS 14 or later, Apple silicon and Xcode Command Line Tools (macOS 26 SDK or newer) with Swift. Download and unzip the source or clone this repository. In the project folder run:
 
 ```sh
 bash build.sh
@@ -42,8 +42,8 @@ For general screen capture, turn off **Games only**. With a folder configured, t
 
 ### Privacy and limits
 
-- Replay captures the **entire selected display** and system audio, including other windows and notifications. It does not record the microphone. Record only content you have permission to capture.
-- Uses ScreenCaptureKit and hardware H.264 encoding. Temporary segments use local disk space and may remain until the next launch after a crash.
+- Replay captures the **entire selected display** including other windows and notifications. General recording includes system audio. It does not record the microphone. Record only content you have permission to capture.
+- Uses ScreenCaptureKit and hardware H.264 or HEVC encoding. Temporary segments use local disk space and may remain until the next launch after a crash.
 - Game detection checks running apps and, for window rules, window metadata. Saved rules, folder access and the last clip path stay local.
 - No telemetry or network entitlements. Choose a local folder if you want to avoid cloud sync.
 
@@ -53,7 +53,7 @@ ReplayMini — минималистичное приложение в строк
 
 ### Сборка из исходников
 
-Нужны macOS 14 или новее, Apple Silicon и актуальные инструменты командной строки Xcode со Swift. Распакуйте архив исходников или клонируйте репозиторий. В папке проекта выполните команды
+Нужны macOS 14 или новее, Apple Silicon и инструменты командной строки Xcode (SDK macOS 26 или новее) со Swift. Распакуйте архив исходников или клонируйте репозиторий. В папке проекта выполните команды
 
 ```sh
 bash build.sh
@@ -76,8 +76,8 @@ open build/Replay.app
 
 ### Приватность и ограничения
 
-- Записываются **весь выбранный дисплей** и системный звук. В кадр могут попасть другие окна и уведомления. Микрофон не используется. Записывайте только то, на что у вас есть разрешение.
-- Для захвата используется ScreenCaptureKit, для аппаратного кодирования — H.264. Временные фрагменты занимают место на диске. После сбоя они могут остаться до следующего запуска.
+- Записываются **весь выбранный дисплей** и, вне игрового режима, системный звук. В кадр могут попасть другие окна и уведомления. Микрофон не используется. Записывайте только то, на что у вас есть разрешение.
+- Для захвата используется ScreenCaptureKit, для аппаратного кодирования — H.264 или HEVC. Временные фрагменты занимают место на диске. После сбоя они могут остаться до следующего запуска.
 - Для распознавания игр проверяются запущенные приложения и при необходимости сведения об окнах. Правила, доступ к папке и путь к последнему клипу хранятся локально.
 - Телеметрии и сетевых разрешений нет. Если не нужна облачная синхронизация, выберите локальную папку.
 
@@ -86,3 +86,14 @@ open build/Replay.app
 [MIT](LICENSE) covers the project source and the app icon. The icon was generated with OpenAI tools. Apple frameworks and SF Symbols are provided by macOS and are not redistributed here.
 
 [MIT](LICENSE) распространяется на код проекта и иконку, созданную с помощью инструментов OpenAI. Системные библиотеки Apple и SF Symbols предоставляет macOS. В репозитории их нет.
+
+
+## 1.1.7 · Changes / Изменения
+
+Games only creates a subfolder per game or manually selected process. You can rename it within the selected root. Save before switching games or modes, which clears the buffer. On macOS 14.2+ Replay captures the default stereo output, including other apps. ScreenCaptureKit system audio is the fallback. Restart capture after changing outputs. On macOS 26+, Auto samples PQ brightness four times per second. Clips with highlights above the SDR threshold retain HEVC Main 10 PQ. Others are converted to SDR on export, which takes extra time. Force HDR for dark scenes or SDR for faster SDR saves.
+
+В режиме «Только в играх» клипы попадают в подпапку игры или выбранного процесса. Её можно переименовать внутри общей папки. Смена игры или режима очищает буфер. На macOS 14.2 и новее захватывается основной стереовыход вместе со звуками других программ. Резервный источник — системный звук ScreenCaptureKit. После смены выхода перезапустите запись. На macOS 26 и новее режим «Авто» проверяет яркость четыре раза в секунду. Клипы с яркими участками выше порога SDR сохраняются в HDR. Остальные при сохранении преобразуются в SDR, что занимает дополнительное время. Для тёмных HDR-сцен или быстрого сохранения SDR можно выбрать режим вручную.
+
+**Updating** — Save any pending clip and quit Replay before replacing it in Applications. macOS may require screen and system audio permission again. Add the installed copy in Privacy & Security, then relaunch Replay. Settings shows the installed version.
+
+**Обновление** — Сохраните нужный клип и выйдите из Replay перед заменой приложения в «Программах». macOS может повторно запросить разрешение на запись экрана и системного звука. Добавьте установленную копию в разделе «Конфиденциальность и безопасность» и перезапустите Replay. Номер версии виден в настройках.
